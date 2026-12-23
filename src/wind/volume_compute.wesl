@@ -1,7 +1,7 @@
 // Fills every resident page of the wind field with the ambient wind and its gusts.
 
 import package::wind::wind::WindFieldPages;
-import package::wind::volume::{WIND_PAGE_SHIFT, wind_texel_index};
+import package::wind::volume::{WIND_PAGE_SHIFT, wind_pack_texel, wind_texel_index};
 
 struct WindVolumeUniform {
     // ambient wind speed (m/s), before the gust modulation
@@ -49,8 +49,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let speed = wind_volume.ambient_speed * macro_gust
               + wind_volume.micro_strength * micro_gust;
-    let velocity = wind_volume.direction * speed;
+    let velocity = vec3<f32>(wind_volume.direction.x, 0.0, wind_volume.direction.y) * speed;
 
     let index = (page << (3u * shift)) + wind_texel_index(local, shift);
-    field.texels[index] = pack2x16float(velocity);
+    field.texels[index] = wind_pack_texel(velocity);
 }

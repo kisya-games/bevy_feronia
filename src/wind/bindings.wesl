@@ -15,6 +15,7 @@ import package::wind::volume::{
     wind_tap_offset,
     wind_tap_weight,
     wind_texel_address,
+    wind_unpack_texel,
 };
 
 @if(BINDLESS)
@@ -42,11 +43,11 @@ fn wind_page_of(ix: BindlessWindIndices, table_index: u32) -> u32 {
 }
 
 @if(BINDLESS)
-fn wind_field_texel(ix: BindlessWindIndices, previous: bool, i: u32) -> vec2<f32> {
+fn wind_field_texel(ix: BindlessWindIndices, previous: bool, i: u32) -> vec3<f32> {
     if previous {
-        return unpack2x16float(wind_field_previous_array[ix.wind_field_previous].texels[i]);
+        return wind_unpack_texel(wind_field_previous_array[ix.wind_field_previous].texels[i]);
     }
-    return unpack2x16float(wind_field_array[ix.wind_field].texels[i]);
+    return wind_unpack_texel(wind_field_array[ix.wind_field].texels[i]);
 }
 
 @if(!BINDLESS)
@@ -67,11 +68,11 @@ fn wind_page_of(ix: BindlessWindIndices, table_index: u32) -> u32 {
 }
 
 @if(!BINDLESS)
-fn wind_field_texel(ix: BindlessWindIndices, previous: bool, i: u32) -> vec2<f32> {
+fn wind_field_texel(ix: BindlessWindIndices, previous: bool, i: u32) -> vec3<f32> {
     if previous {
-        return unpack2x16float(wind_field_previous.texels[i]);
+        return wind_unpack_texel(wind_field_previous.texels[i]);
     }
-    return unpack2x16float(wind_field.texels[i]);
+    return wind_unpack_texel(wind_field.texels[i]);
 }
 
 // Binding slots for non-bindless callers, where they are unused.
@@ -81,7 +82,7 @@ fn wind_no_indices() -> BindlessWindIndices {
 }
 
 // One field texel; chunks without a page read the ambient wind.
-fn wind_tap(ix: BindlessWindIndices, g: WindGlobals, previous: bool, texel: vec3<i32>) -> vec2<f32> {
+fn wind_tap(ix: BindlessWindIndices, g: WindGlobals, previous: bool, texel: vec3<i32>) -> vec3<f32> {
     let a = wind_texel_address(texel, g);
     if a.table_index < 0 {
         return g.ambient_velocity;
@@ -103,10 +104,10 @@ fn sample_wind_field(
     g: WindGlobals,
     previous: bool,
     world_pos: vec3<f32>,
-) -> vec2<f32> {
+) -> vec3<f32> {
     let p = wind_field_sample_point(world_pos, g);
     let last = (1 << WIND_PAGE_SHIFT) - 1;
-    var v = vec2<f32>(0.0);
+    var v = vec3<f32>(0.0);
 
     // Fast path: all eight taps in one page.
     if all((p.base & vec3<i32>(last)) < vec3<i32>(last)) {
@@ -145,6 +146,6 @@ fn resolve_wind(
     @if(WIND_AFFECTED) {
         return wind_from_velocity(p, g, sample_wind_field(ix, g, previous, world_pos));
     } @else {
-        return wind_from_velocity(p, g, vec2<f32>(0.0));
+        return wind_from_velocity(p, g, vec3<f32>(0.0));
     }
 }

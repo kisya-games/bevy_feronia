@@ -224,7 +224,7 @@ pub struct WindGlobals {
     pub inv_texel_size: f32,
     /// Wind read where no chunk is resident (m/s): the ambient direction at the
     /// field's typical speed.
-    pub ambient_velocity: Vec2,
+    pub ambient_velocity: Vec3,
     /// Wind speed at which the prefab response properties apply unscaled;
     /// faster local wind scales them up, slower scales them down.
     pub reference_speed: f32,
@@ -239,7 +239,8 @@ impl WindGlobals {
     ) -> Self {
         // Gusts average to ~0 inside the field, so fall back to its typical
         // speed, not the full ambient strength.
-        let velocity = ambient.unit_direction() * noise.typical_speed(ambient);
+        let direction = ambient.unit_direction();
+        let velocity = Vec3::new(direction.x, 0.0, direction.y) * noise.typical_speed(ambient);
         Self {
             region_origin: chunks.region_origin,
             region_size: chunks.region_size,

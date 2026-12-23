@@ -6,7 +6,6 @@ use bevy_math::{IVec3, UVec3, Vec2, Vec3, Vec3A};
 use bevy_reflect::Reflect;
 use bevy_render::storage::ShaderBuffer;
 use bevy_render::{RenderApp, extract_resource::ExtractResource};
-use half::f16;
 
 /// Tileable 2D gust noise that the compute pass samples. Red holds large gusts,
 /// green small flutter; both are stored as 0..1 and remapped to -1..1 when read.
@@ -36,8 +35,8 @@ pub const WIND_PAGE_SHIFT: u32 = 4;
 /// construction, so the shaders can split texel coordinates with shifts and masks.
 pub const WIND_VOLUME_RESOLUTION: u32 = 1 << WIND_PAGE_SHIFT;
 
-/// Bytes of one texel: the `xz` wind velocity as two f16.
-const WIND_TEXEL_BYTES: u64 = size_of::<[f16; 2]>() as u64;
+/// Bytes of one texel: the `xyz` wind velocity packed into one `u32`, see `wind_pack_texel`.
+const WIND_TEXEL_BYTES: u64 = size_of::<u32>() as u64;
 
 /// Bytes of one page: [`WIND_VOLUME_RESOLUTION`]³ texels.
 pub const WIND_PAGE_BYTES: u64 = (WIND_VOLUME_RESOLUTION as u64).pow(3) * WIND_TEXEL_BYTES;
@@ -61,7 +60,7 @@ pub const WIND_GLOBALS_HANDLE: Handle<ShaderBuffer> =
 ///
 /// The world is divided into cubic chunks of [`WIND_VOLUME_RESOLUTION`]³
 /// texels. Chunks around the [`WindFocus`](crate::wind::components::WindFocus) are resident: each holds one page of
-/// a fixed pool, a storage buffer of `xz` wind velocity (m/s) texels. A
+/// a fixed pool, a storage buffer of `xyz` wind velocity (m/s) texels. A
 /// compute pass fills every resident page each frame from
 /// [`GlobalAmbientWind`]; wind-affected materials sample it by world position
 /// with a trilinear filter that looks each tap up in [`WindChunks`]. Outside the

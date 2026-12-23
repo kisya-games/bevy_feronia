@@ -30,7 +30,7 @@ struct WindGlobals {
     region_origin: vec3<i32>,
     region_size: vec3<u32>,
     inv_texel_size: f32,
-    ambient_velocity: vec2<f32>,
+    ambient_velocity: vec3<f32>,
     reference_speed: f32,
 };
 
@@ -41,7 +41,7 @@ struct WindGlobalsData {
     table: array<u32>,
 };
 
-// The page pool: `xz` wind velocity (m/s) per texel, as two f16 (`pack2x16float`).
+// The page pool: `xyz` wind velocity (m/s) per texel, packed by `wind_pack_texel`.
 struct WindFieldPages {
     texels: array<u32>,
 };

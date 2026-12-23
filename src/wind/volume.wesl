@@ -69,8 +69,32 @@ fn wind_tap_weight(k: u32, frac: vec3<f32>) -> f32 {
     return w.x * w.y * w.z;
 }
 
-// Wind from the material tuning and a sampled `xz` field velocity (m/s).
-fn wind_from_velocity(p: WindUniform, g: WindGlobals, velocity: vec2<f32>) -> Wind {
+// Speed a texel saturates at, per axis.
+const WIND_TEXEL_MAX_SPEED: f32 = 64.0;
+
+// Per-axis quantization levels: 11 bits for `x`/`z`, 10 for `y`, signed.
+const WIND_TEXEL_LEVELS: vec3<f32> = vec3<f32>(1023.0, 511.0, 1023.0);
+
+// Square-root companded SNORM, so slow wind keeps fine steps.
+fn wind_pack_texel(velocity: vec3<f32>) -> u32 {
+    let q = sign(velocity) * sqrt(min(abs(velocity) / WIND_TEXEL_MAX_SPEED, vec3<f32>(1.0)));
+    let i = bitcast<vec3<u32>>(vec3<i32>(round(q * WIND_TEXEL_LEVELS)));
+    var texel = insertBits(0u, i.x, 0u, 11u);
+    texel = insertBits(texel, i.y, 11u, 10u);
+    return insertBits(texel, i.z, 21u, 11u);
+}
+
+fn wind_unpack_texel(texel: u32) -> vec3<f32> {
+    let t = bitcast<i32>(texel);
+    let i = vec3<i32>(extractBits(t, 0u, 11u), extractBits(t, 11u, 10u), extractBits(t, 21u, 11u));
+    let q = vec3<f32>(i) / WIND_TEXEL_LEVELS;
+    return q * abs(q) * WIND_TEXEL_MAX_SPEED;
+}
+
+// Wind from the material tuning and a sampled field velocity (m/s).
+// Only the horizontal part drives the displacement for now.
+fn wind_from_velocity(p: WindUniform, g: WindGlobals, field_velocity: vec3<f32>) -> Wind {
+    let velocity = field_velocity.xz;
     let magnitude = length(velocity);
 
     var wind: Wind;
@@ -89,7 +113,7 @@ fn wind_from_velocity(p: WindUniform, g: WindGlobals, velocity: vec2<f32>) -> Wi
     wind.s_curve_strength = p.s_curve_strength * amplitude;
     wind.bop_strength = p.bop_strength * amplitude;
     // Twist follows the gust's sign relative to the ambient wind.
-    let with_ambient = dot(velocity, g.ambient_velocity) >= 0.0;
+    let with_ambient = dot(velocity, g.ambient_velocity.xz) >= 0.0;
     wind.twist_strength = p.twist_strength * intensity * select(-1.0, 1.0, with_ambient);
 
     return wind;

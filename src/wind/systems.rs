@@ -11,10 +11,14 @@ use bevy_ecs::prelude::*;
 use bevy_image::*;
 use bevy_math::IVec3;
 use bevy_render::render_resource::{Extent3d, TextureDimension, TextureFormat, encase};
+#[cfg(feature = "trace")]
+use bevy_render::renderer::RenderDevice;
 use bevy_render::storage::ShaderBuffer;
 use bevy_transform::components::GlobalTransform;
 use bevy_utils::default;
 use half::f16;
+#[cfg(feature = "trace")]
+use tracing::warn;
 
 pub fn update_materials<T>(
     mut materials: ResMut<Assets<T>>,
@@ -158,8 +162,19 @@ pub(super) fn setup_wind_volume(
     mut commands: Commands,
     mut buffers: ResMut<Assets<ShaderBuffer>>,
     settings: Res<WindFocusSettings>,
+    #[cfg(feature = "trace")]
+    render_device: Option<Res<RenderDevice>>,
 ) {
     let pool_size = u64::from(settings.page_capacity()) * WIND_PAGE_BYTES;
+    #[cfg(feature = "trace")]
+    if let Some(device) = render_device
+        && let limit = device.limits().max_storage_buffer_binding_size
+        && pool_size > limit
+    {
+        warn!(
+            "Wind page pool ({pool_size} B) exceeds max_storage_buffer_binding_size ({limit} B); reduce WindFocusSettings."
+        );
+    }
     for handle in [&WIND_FIELD_HANDLE, &WIND_FIELD_PREVIOUS_HANDLE] {
         let pool = ShaderBuffer::with_size(pool_size, RenderAssetUsages::RENDER_WORLD);
         buffers.insert(handle, pool).unwrap();
